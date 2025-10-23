@@ -1,48 +1,43 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../models/profile.dart';
+import '../services/auth_service.dart';
+import '../providers/profile_provider.dart';
+import '../providers/food_provider.dart';
+import 'calculatorpage.dart';
+import 'edit_profile_page.dart';
+import '../page/auth/signin_page.dart';
 
 class Profilepage extends StatelessWidget {
   const Profilepage({super.key});
 
-  final Profile _profile = const Profile(
-    name: "Putri Jasmine",
-    age: 20,
-    height: 153,
-    weight: 58,
-    gender: Gender.female,
-    dailyCalories: 2500,
-    activityLevel: ActivityLevel.lightlyActive,
-    goal: Goal.loseWeight,
-  );
-
   @override
   Widget build(BuildContext context) {
+    final profile = Provider.of<ProfileProvider>(context).profile;
+    final authService = Provider.of<AuthService>(context);
+
     return Scaffold(
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            // Profile Header
-            _buildProfileHeader(),
+            _buildProfileHeader(context, profile, authService),
             const SizedBox(height: 24),
 
-            // Personal Info Card
-            _buildPersonalInfoCard(),
+            _buildPersonalInfoCard(profile),
             const SizedBox(height: 16),
 
-            // Goal & Activity Card
-            _buildGoalActivityCard(),
+            _buildGoalActivityCard(profile),
             const SizedBox(height: 16),
 
-            // Actions
-            _buildActionButtons(),
+            _buildActionButtons(context),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildProfileHeader() {
+  Widget _buildProfileHeader(BuildContext context, Profile profile, AuthService authService) {
     return Card(
       elevation: 2,
       child: Padding(
@@ -59,18 +54,38 @@ class Profilepage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _profile.name ?? "Nama belum diisi",
+                    authService.userName ?? profile.name ?? "User",
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 4),
+                  if (profile.age != null && profile.gender != null)
+                    Text(
+                      "${profile.age} tahun • ${_getGenderText(profile.gender)}",
+                      style: TextStyle(
+                        color: Colors.grey[600],
+                      ),
+                    ),
+                  if (authService.userEmail != null)
+                    Text(
+                      authService.userEmail!,
+                      style: TextStyle(
+                        color: Colors.grey[600],
+                        fontSize: 14,
+                      ),
+                    ),
                 ],
               ),
             ),
             IconButton(
-              onPressed: () {},
+              onPressed: () {
+                Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const EditProfilePage()),
+              );
+              },
               icon: const Icon(Icons.edit),
             ),
           ],
@@ -79,7 +94,7 @@ class Profilepage extends StatelessWidget {
     );
   }
 
-  Widget _buildPersonalInfoCard() {
+  Widget _buildPersonalInfoCard(Profile profile) {
     return Card(
       elevation: 2,
       child: Padding(
@@ -95,18 +110,68 @@ class Profilepage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            _buildInfoRow("Nama Lengkap", _profile.name ?? "Belum diisi"),
-            _buildInfoRow("Umur", "${_profile.age ?? '0'} tahun"),
-            _buildInfoRow("Tinggi Badan", "${_profile.height?.toStringAsFixed(0) ?? '0'} cm"),
-            _buildInfoRow("Berat Badan", "${_profile.weight?.toStringAsFixed(0) ?? '0'} kg"),
-            _buildInfoRow("Gender", _getGenderText(_profile.gender)),
+            _buildInfoRow("Nama Lengkap", profile.name ?? "Belum diisi"),
+            _buildInfoRow("Umur", "${profile.age ?? '0'} tahun"),
+            _buildInfoRow("Tinggi Badan", "${profile.height?.toStringAsFixed(0) ?? '0'} cm"),
+            _buildInfoRow("Berat Badan", "${profile.weight?.toStringAsFixed(0) ?? '0'} kg"),
+            _buildInfoRow("Gender", _getGenderText(profile.gender)),
+            
+            if (profile.height != null && profile.weight != null) ...[
+              const SizedBox(height: 16),
+              _buildBMISection(profile),
+            ],
           ],
         ),
       ),
     );
   }
 
-  Widget _buildGoalActivityCard() {
+  Widget _buildBMISection(Profile profile) {
+    final bmi = profile.weight! / ((profile.height! / 100) * (profile.height! / 100));
+    final bmiCategory = _getBMICategory(bmi);
+    final bmiColor = _getBMIColor(bmi);
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: bmiColor.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: bmiColor),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            _getBMIIcon(bmi),
+            color: bmiColor,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "BMI: ${bmi.toStringAsFixed(1)}",
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: bmiColor,
+                  ),
+                ),
+                Text(
+                  bmiCategory,
+                  style: TextStyle(
+                    color: bmiColor,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGoalActivityCard(Profile profile) {
     return Card(
       elevation: 2,
       child: Padding(
@@ -122,22 +187,29 @@ class Profilepage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            _buildInfoRow("Target Kalori", "${_profile.dailyCalories?.toStringAsFixed(0) ?? '0'} kkal"),
-            _buildInfoRow("Goal", _getGoalText(_profile.goal)),
-            _buildInfoRow("Level Aktivitas", _getActivityLevelText(_profile.activityLevel)),
+            _buildInfoRow("Target Kalori", "${profile.dailyCalories?.toStringAsFixed(0) ?? '0'} kkal"),
+            _buildInfoRow("Goal", _getGoalText(profile.goal)),
+            _buildInfoRow("Level Aktivitas", _getActivityLevelText(profile.activityLevel)),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildActionButtons() {
+  Widget _buildActionButtons(BuildContext context) {
+    final authService = Provider.of<AuthService>(context, listen: false);
+    
     return Column(
       children: [
         SizedBox(
           width: double.infinity,
           child: ElevatedButton(
-            onPressed: () {},
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const EditProfilePage()),
+              );
+            },
             child: const Text("Edit Profil"),
           ),
         ),
@@ -145,11 +217,66 @@ class Profilepage extends StatelessWidget {
         SizedBox(
           width: double.infinity,
           child: OutlinedButton(
-            onPressed: () {},
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const Calculatorpage()),
+              );
+            },
             child: const Text("Hitung Ulang Kalori"),
           ),
         ),
+        const SizedBox(height: 16),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton(
+            onPressed: () {
+              _showLogoutDialog(context, authService);
+            },
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.red,
+              side: const BorderSide(color: Colors.red),
+            ),
+            child: const Text("Keluar"),
+          ),
+        ),
       ],
+    );
+  }
+
+  void _showLogoutDialog(BuildContext context, AuthService authService) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Keluar'),
+        content: const Text('Apakah Anda yakin ingin keluar?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () {
+              authService.logout();
+              final profileProvider = Provider.of<ProfileProvider>(context, listen: false);
+              final foodProvider = Provider.of<FoodProvider>(context, listen: false);
+              profileProvider.clearCurrentUser();
+              foodProvider.clearCurrentUser();
+              
+              Navigator.pop(context);
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(builder: (context) => const SignInPage()),
+                (Route<dynamic> route) => false, // Hapus semua halaman sebelumnya
+              );
+            },
+            child: const Text(
+              'Keluar',
+              style: TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -177,7 +304,8 @@ class Profilepage extends StatelessWidget {
   }
 
   String _getGenderText(Gender? gender) {
-    return gender == Gender.male ? "Laki-laki" : "Perempuan";
+    return gender == Gender.male ? "Laki-laki" : 
+           gender == Gender.female ? "Perempuan" : "Belum diisi";
   }
 
   String _getGoalText(Goal? goal) {
@@ -185,7 +313,9 @@ class Profilepage extends StatelessWidget {
         ? "Menurunkan Berat Badan" 
         : goal == Goal.gainWeight
             ? "Menambah Berat Badan"
-            : "Menjaga Berat Badan";
+            : goal == Goal.maintainWeight
+                ? "Menjaga Berat Badan"
+                : "Belum diatur";
   }
 
   String _getActivityLevelText(ActivityLevel? level) {
@@ -193,6 +323,28 @@ class Profilepage extends StatelessWidget {
         : level == ActivityLevel.lightlyActive ? "Lightly Active"
         : level == ActivityLevel.moderatelyActive ? "Moderately Active"
         : level == ActivityLevel.veryActive ? "Very Active"
-        : "Extra Active";
+        : level == ActivityLevel.extraActive ? "Extra Active"
+        : "Belum diatur";
+  }
+
+  String _getBMICategory(double bmi) {
+    if (bmi < 18.5) return 'Kurus';
+    if (bmi < 25) return 'Normal';
+    if (bmi < 30) return 'Gemuk';
+    return 'Obesitas';
+  }
+
+  Color _getBMIColor(double bmi) {
+    if (bmi < 18.5) return Colors.orange;
+    if (bmi < 25) return Colors.green;
+    if (bmi < 30) return Colors.orange;
+    return Colors.red;
+  }
+
+  IconData _getBMIIcon(double bmi) {
+    if (bmi < 18.5) return Icons.trending_down;
+    if (bmi < 25) return Icons.check_circle;
+    if (bmi < 30) return Icons.warning;
+    return Icons.error;
   }
 }

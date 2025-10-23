@@ -33,4 +33,5 @@ class Profile {
     this.activityLevel,
     this.goal,
   });
+
 }
